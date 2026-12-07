@@ -1,4 +1,4 @@
-import { getJudge0LanguageId, pollBatchResults, submitBatch } from "@/lib/judge0";
+import { isLanguage, runTests } from "@/lib/compiler";
 import { currentUserRole, getCurrentUserData } from "@/modules/auth/actions/index"; // Corrected import path and function name
 
 import { UserRole, Difficulty } from "@prisma/client";
@@ -91,72 +91,41 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // Only validate with Judge0 if the API URL is configured
-        if (process.env.JUDGE0_API_URL) {
-            console.log('Judge0 validation enabled - validating reference solutions...');
-
-            for (const [language, solutionCode] of Object.entries(referenceSolutions)) {
-                // Step 2.1: Get Judge0 language ID for the current language
-                const languageId = getJudge0LanguageId(language);
-                if (!languageId) {
-                    return NextResponse.json(
-                        { error: `Unsupported language: ${language}` },
-                        { status: 400 }
-                    );
-                }
-
-                // Step 2.2: Prepare Judge0 submissions for all test cases
-                const submissions = testCases.map(({ input, output }) => ({
-                    source_code: solutionCode,
-                    language_id: languageId,
-                    stdin: input,
-                    expected_output: output,
-                }));
-
-
-
-                // Step 2.3: Submit all test cases in one batch
-                const submissionResults = await submitBatch(submissions);
-
-                // Step 2.4: Extract tokens from response
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const tokens = submissionResults.map((res: any) => res.token);
-
-                // Step 2.5: Poll Judge0 until all submissions are done
-                const results = await pollBatchResults(tokens);
-
-                // Step 2.6: Validate that each test case passed (status.id === 3)
-                for (let i = 0; i < results.length; i++) {
-                    const result = results[i];
-                    console.log(`Test case ${i + 1} details:`, {
-                        input: submissions[i].stdin,
-                        expectedOutput: submissions[i].expected_output,
-                        actualOutput: result.stdout,
-                        status: result.status,
-                        language: language,
-                        error: result.stderr || result.compile_output,
-                    });
-
-                    if (result.status.id !== 3) {
-                        return NextResponse.json(
-                            {
-                                error: `Validation failed for ${language}`,
-                                testCase: {
-                                    input: submissions[i].stdin,
-                                    expectedOutput: submissions[i].expected_output,
-                                    actualOutput: result.stdout,
-                                    error: result.stderr || result.compile_output,
-                                },
-                                details: result,
-                            },
-                            { status: 400 }
-                        );
-                    }
-                }
+        for (const [language, solutionCode] of Object.entries(referenceSolutions)) {
+            if (!isLanguage(language)) {
+                return NextResponse.json(
+                    { error: `Unsupported language: ${language}` },
+                    { status: 400 }
+                );
             }
-        } else {
-            console.warn('⚠️  JUDGE0_API_URL not configured - skipping reference solution validation');
-            console.warn('⚠️  Problems will be created without validating that reference solutions work correctly');
+
+            let result;
+            try {
+                result = await runTests(language, solutionCode, testCases);
+            } catch (error) {
+                console.error(`Reference solution check failed to run for ${language}:`, error);
+                return NextResponse.json(
+                    { error: `Could not check the ${language} reference solution: ${error instanceof Error ? error.message : "code runner error"}` },
+                    { status: 502 }
+                );
+            }
+
+            const failedIndex = result.tests.findIndex((t) => !t.passed);
+            if (failedIndex !== -1) {
+                const failed = result.tests[failedIndex];
+                return NextResponse.json(
+                    {
+                        error: `Validation failed for ${language}: test case ${failedIndex + 1} got ${failed.status}`,
+                        testCase: {
+                            input: testCases[failedIndex].input,
+                            expectedOutput: failed.expected,
+                            actualOutput: failed.stdout,
+                            error: failed.stderr ?? failed.compileOutput,
+                        },
+                    },
+                    { status: 400 }
+                );
+            }
         }
 
         // Step 3: Save the problem in the database after all validations pass

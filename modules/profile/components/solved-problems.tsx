@@ -27,11 +27,11 @@ const SolvedProblems = ({ solvedProblems }: SolvedProblemsProps) => {
     };
 
     return (
-        <Card className="mb-8">
+        <Card>
             <CardHeader>
                 <div className="flex items-center gap-3">
-                    <Trophy className="w-6 h-6 text-green-500" />
-                    <CardTitle className="text-2xl">Solved Problems</CardTitle>
+                    <Trophy className="w-5 h-5 text-amber-500" />
+                    <CardTitle className="text-xl">Solved Problems</CardTitle>
                     <Badge variant="success">
                         {solvedProblems.length}
                     </Badge>
@@ -52,12 +52,12 @@ const SolvedProblems = ({ solvedProblems }: SolvedProblemsProps) => {
                         {solvedProblems.map((problem) => (
                             <Card
                                 key={problem.id}
-                                className="hover:shadow-md transition-all duration-200 bg-green-50 dark:bg-green-950/50"
+                                className="transition-colors hover:border-neutral-300 dark:hover:border-white/20"
                             >
                                 <CardContent className="p-6">
                                     <div className="flex items-start gap-3">
-                                        <div className="bg-green-100 dark:bg-green-900 rounded-full p-2">
-                                            <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
+                                        <div className="bg-emerald-500/10 rounded-full p-2">
+                                            <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                                         </div>
                                         <div className="flex-1">
                                             <h3 className="font-semibold mb-2">

@@ -8,9 +8,9 @@ import { Badge } from '@/components/ui/badge';
 
 interface UserInfoCardProps {
     userData: {
-        imageUrl: string;
-        firstName: string;
-        lastName: string;
+        imageUrl: string | null;
+        firstName: string | null;
+        lastName: string | null;
         email: string;
         role: string;
         createdAt: string | Date;
@@ -28,20 +28,20 @@ const UserInfoCard = ({ userData }: UserInfoCardProps) => {
     };
 
     return (
-        <Card className="mb-8">
+        <Card>
             <CardContent className="p-8">
                 <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
                     <div className="relative">
                         <Avatar className="w-24 h-24 border-4 border-primary/20">
                             <AvatarImage
-                                src={userData.imageUrl}
+                                src={userData.imageUrl ?? undefined}
                                 alt={`${userData.firstName} ${userData.lastName}`}
                             />
                             <AvatarFallback className="text-2xl font-bold">
-                                {userData.firstName[0]}{userData.lastName[0]}
+                                {userData.firstName?.[0]}{userData.lastName?.[0]}
                             </AvatarFallback>
                         </Avatar>
-                        <div className="absolute -bottom-2 -right-2 bg-primary rounded-full p-2">
+                        <div className="absolute -bottom-2 -right-2 bg-amber-500 rounded-full p-2">
                             <Shield className="w-4 h-4 text-white" />
                         </div>
                     </div>

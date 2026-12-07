@@ -39,6 +39,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
+import { DIFFICULTY_STYLES } from "@/lib/utils";
+import { PageHeader } from "@/modules/home/components/page-header";
 
 // Type definitions
 type Difficulty = "EASY" | "MEDIUM" | "HARD";
@@ -182,44 +184,28 @@ const ProblemsTable: React.FC<ProblemsTableProps> = ({ problems, user }) => {
         }
     };
 
-    const getDifficultyColor = (difficulty: Difficulty): string => {
-        switch (difficulty) {
-            case "EASY":
-                return "bg-green-100 text-green-800 hover:bg-green-100";
-            case "MEDIUM":
-                return "bg-yellow-100 text-yellow-800 hover:bg-yellow-100";
-            case "HARD":
-                return "bg-red-100 text-red-800 hover:bg-red-100";
-            default:
-                return "";
-        }
-    };
+    const getDifficultyColor = (difficulty: Difficulty): string => DIFFICULTY_STYLES[difficulty] ?? "";
 
     return (
-        <div className="w-full max-w-7xl mx-auto space-y-8 p-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Problems</h1>
-                    <p className="text-muted-foreground">
-                        Manage and solve coding problems
-                    </p>
-                </div>
-                <div className="flex gap-2">
+        <div className="w-full space-y-6">
+            <PageHeader
+                eyebrow="Practice"
+                title="Problems"
+                description="Pick a problem, write a solution, and get every test case judged."
+            >
                     {user?.role === "ADMIN" && (
                         <Link href="/create-problem">
-                            <Button className="gap-2">
+                            <Button variant="outline" className="gap-2 rounded-full">
                                 <Plus className="h-4 w-4" />
                                 Create Problem
                             </Button>
                         </Link>
                     )}
-                    <Button onClick={() => setIsCreateModalOpen(true)} className="gap-2">
+                    <Button onClick={() => setIsCreateModalOpen(true)} className="gap-2 rounded-full">
                         <Plus className="h-4 w-4" />
                         Create Playlist
                     </Button>
-                </div>
-            </div>
+            </PageHeader>
 
             {/* Filters */}
             <Card>
@@ -316,7 +302,7 @@ const ProblemsTable: React.FC<ProblemsTableProps> = ({ problems, user }) => {
                                                         <Badge
                                                             key={idx}
                                                             variant="outline"
-                                                            className="text-xs bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-50"
+                                                            className="text-xs font-normal"
                                                         >
                                                             {tag}
                                                         </Badge>
@@ -327,7 +313,7 @@ const ProblemsTable: React.FC<ProblemsTableProps> = ({ problems, user }) => {
                                                 <Badge
                                                     className={`${getDifficultyColor(
                                                         problem.difficulty
-                                                    )} border-0 font-medium`}
+                                                    )} font-medium`}
                                                 >
                                                     {problem.difficulty}
                                                 </Badge>

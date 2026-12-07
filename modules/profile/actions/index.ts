@@ -1,13 +1,12 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { currentUser } from "@clerk/nextjs/server";
-import { includes } from "zod";
+import { sessionUser } from "@/lib/auth";
 
 
 export const getCurrentUser = async () => {
     try {
-        const user = await currentUser();
+        const user = await sessionUser();
 
         if (!user) {
             return { success: false, error: "User not authenticated" };

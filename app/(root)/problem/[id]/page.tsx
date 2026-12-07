@@ -15,25 +15,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Play, Send, Code, FileText, Lightbulb, Trophy, ArrowLeft, Loader2 } from 'lucide-react';
 
-import { cn } from '@/lib/utils';
-import { ModeToggle } from '@/components/ui/mode-toggle';
-import { getJudge0LanguageId } from '@/lib/judge0';
+import { cn, DIFFICULTY_STYLES } from '@/lib/utils';
+import type { Problem, Submission } from '@prisma/client';
+import type { TestCase } from '@/lib/compiler';
 import { toast } from 'sonner';
 import { SubmissionHistory } from '@/modules/problems/components/submission-history';
 import Link from 'next/link';
 
 
-const getDifficultyColor = (difficulty: string) => {
-    switch (difficulty) {
-        case 'EASY':
-            return 'bg-green-100 text-green-800 border-green-200';
-        case 'MEDIUM':
-            return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-        case 'HARD':
-            return 'bg-red-100 text-red-800 border-red-200';
-        default:
-            return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
+const getDifficultyColor = (difficulty: string) => DIFFICULTY_STYLES[difficulty] ?? '';
+
+type ProblemView = Omit<Problem, 'examples' | 'testCases' | 'codeSnippets' | 'referenceSolutions'> & {
+    examples: Record<string, { input: string; output: string; explanation?: string }>;
+    testCases: TestCase[];
+    codeSnippets: Record<string, string>;
 };
 
 interface ProblemIdPageProps {
@@ -41,50 +36,35 @@ interface ProblemIdPageProps {
 }
 
 const ProblemIdPage = ({ params }: ProblemIdPageProps) => {
-    const [problem, setProblem] = useState<any>(null);
+    const [problem, setProblem] = useState<ProblemView | null>(null);
     const [selectedLanguage, setSelectedLanguage] = useState('JAVASCRIPT');
     const [code, setCode] = useState('');
-    const [output, setOutput] = useState('');
     const [isRunning, setIsRunning] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submissionHistory, setSubmissionHistory] = useState([]);
-    const [executionResponse, setExecutionResponse] = useState<any>(null);
+    const [submissionHistory, setSubmissionHistory] = useState<Submission[]>([]);
+    const [executionResponse, setExecutionResponse] = useState<Awaited<ReturnType<typeof executeCode>> | null>(null);
     const { theme } = useTheme();
 
+    const [loadError, setLoadError] = useState<string | null>(null);
+
+    const loadHistory = async (problemId: string) => {
+        const history = await getAllSubmissionByCurrentUserForProblem(problemId);
+        if (history.success) {
+            setSubmissionHistory(history.data ?? []);
+        }
+    };
+
     useEffect(() => {
-        const fetchProblem = async () => {
-            try {
-                const resolvedParams = await params;
-                const problemData = await getProblemById(resolvedParams.id);
-                console.log(problemData);
-                if (problemData.success) {
-                    setProblem(problemData.data);
-                    setCode(problemData.data.codeSnippets[selectedLanguage] || '');
-                }
-            } catch (error) {
-                console.error('Error fetching problem:', error);
+        const load = async () => {
+            const { id } = await params;
+            const [problemData] = await Promise.all([getProblemById(id), loadHistory(id)]);
+            if (problemData.success && problemData.data) {
+                setProblem(problemData.data as ProblemView);
+            } else {
+                setLoadError(problemData.error ?? 'Problem not found');
             }
         };
-
-        fetchProblem();
+        load().catch(() => setLoadError('Could not load this problem. Refresh to try again.'));
     }, [params]);
-
-    useEffect(() => {
-        const fetchSubmissionHistory = async () => {
-            try {
-                const resolvedParams = await params;
-                const submissionHistory = await getAllSubmissionByCurrentUserForProblem(resolvedParams.id);
-                console.log(submissionHistory);
-                if (submissionHistory.success) {
-                    setSubmissionHistory(submissionHistory.data);
-                }
-            } catch (error) {
-                console.error('Error fetching problem:', error);
-            }
-        }
-
-        fetchSubmissionHistory();
-    }, [params])
 
     useEffect(() => {
         if (problem && problem.codeSnippets[selectedLanguage]) {
@@ -92,66 +72,71 @@ const ProblemIdPage = ({ params }: ProblemIdPageProps) => {
         }
     }, [selectedLanguage, problem]);
 
-    const handleRun = async () => {
-
+    const judge = async () => {
+        if (!problem || isRunning) return;
+        setIsRunning(true);
         try {
-            setIsRunning(true);
-            const language_id = getJudge0LanguageId(selectedLanguage);
-            const stdin = problem.testCases.map((tc: any) => tc.input);
-            const expected_outputs = problem.testCases.map((tc: any) => tc.output);
-            const res = await executeCode(code, language_id, stdin, expected_outputs, problem.id);
+            const res = await executeCode(code, selectedLanguage, problem.id);
             setExecutionResponse(res);
             if (res.success) {
-                toast.success("Code executed successfully");
+                toast.success(res.submission.status);
+                await loadHistory(problem.id);
+            } else {
+                toast.error(res.error);
             }
         } catch (error) {
-            console.log("Error executing code", error);
-            toast.error("Error executing code");
-        }
-        finally {
+            console.error("Error executing code", error);
+            toast.error("Could not reach the judge. Try again.");
+        } finally {
             setIsRunning(false);
         }
     };
 
-    const handleSubmit = () => {
-        toast.success("TODO: Coming Soon🔥");
-    };
+    if (loadError) {
+        return (
+            <div className='flex flex-col items-center justify-center gap-4 py-32 text-center'>
+                <p className='text-muted-foreground'>{loadError}</p>
+                <Button asChild variant='outline' className='rounded-full'>
+                    <Link href='/problems'>Back to problems</Link>
+                </Button>
+            </div>
+        )
+    }
 
     if (!problem) {
         return (
-            <div className='flex flex-col items-center justify-center h-screen'>
-                <Loader2 className='animate-spin size-5 text-amber-400' />
+            <div className='flex flex-col items-center justify-center py-32'>
+                <Loader2 className='animate-spin size-5 text-amber-500' />
             </div>
         )
     }
 
 
     return (
-        <div className="min-h-screen bg-background">
-            <div className="max-w-7xl mx-auto p-6">
+        <div>
+            <div>
                 {/* Header */}
                 <div className="mb-6 flex items-start justify-between">
                     <div>
                         <div className="flex items-center gap-4 mb-4">
-                            <Link href="/">
-                                <Button variant="outline" size="icon">
+                            <Button asChild variant="outline" size="icon" className="rounded-full">
+                                <Link href="/problems" aria-label="Back to problems">
                                     <ArrowLeft className="size-4" />
-                                </Button>
-                            </Link>
-                            <h1 className="text-3xl font-bold">{problem?.title}</h1>
+                                </Link>
+                            </Button>
+                            <h1 className="bg-linear-to-b from-neutral-950 to-neutral-600 bg-clip-text pb-1 text-3xl font-bold tracking-tighter text-transparent md:text-4xl dark:from-white dark:to-neutral-400">{problem?.title}</h1>
                             <Badge className={cn('font-medium', getDifficultyColor(problem?.difficulty))}>
                                 {problem?.difficulty}
                             </Badge>
                         </div>
                         <div className="flex flex-wrap gap-2">
                             {problem?.tags.map((tag: string) => (
-                                <Badge key={tag} className="text-sm">
+                                <Badge key={tag} variant="outline" className="font-normal">
                                     {tag}
                                 </Badge>
                             ))}
                         </div>
                     </div>
-                    <ModeToggle />
                 </div>
 
                 <div className="grid lg:grid-cols-2 gap-6">
@@ -174,14 +159,14 @@ const ProblemIdPage = ({ params }: ProblemIdPageProps) => {
                                         {problem?.examples[selectedLanguage] && (
                                             <div className="bg-muted p-4 rounded-lg space-y-2">
                                                 <div>
-                                                    <span className="font-medium text-amber-400">Input: </span>
-                                                    <code className="text-sm dark:bg-zinc-900 bg-zinc-200 text-zinc-900 dark:text-zinc-200 px-2 py-1 rounded">
+                                                    <span className="font-medium text-amber-600 dark:text-amber-400">Input: </span>
+                                                    <code className="text-sm bg-background border px-2 py-1 rounded-md">
                                                         {problem?.examples[selectedLanguage].input}
                                                     </code>
                                                 </div>
                                                 <div>
-                                                    <span className="font-medium text-amber-400">Output: </span>
-                                                    <code className="text-sm dark:bg-zinc-900 bg-zinc-200 text-zinc-900 dark:text-zinc-200 px-2 py-1 rounded">
+                                                    <span className="font-medium text-amber-600 dark:text-amber-400">Output: </span>
+                                                    <code className="text-sm bg-background border px-2 py-1 rounded-md">
                                                         {problem?.examples[selectedLanguage].output}
                                                     </code>
                                                 </div>
@@ -286,21 +271,21 @@ const ProblemIdPage = ({ params }: ProblemIdPageProps) => {
                                 </div>
                                 <div className="flex gap-3 mt-4">
                                     <Button
-                                        onClick={handleRun}
+                                        onClick={judge}
                                         disabled={isRunning}
                                         variant="outline"
                                         className="flex items-center gap-2"
                                     >
                                         <Play className="h-4 w-4" />
-                                        {isRunning ? 'Running...' : 'Run'}
+                                        {isRunning ? 'Judging...' : 'Run'}
                                     </Button>
                                     <Button
-                                        onClick={handleSubmit}
-                                        disabled={isSubmitting}
+                                        onClick={judge}
+                                        disabled={isRunning}
                                         className="flex items-center gap-2"
                                     >
                                         <Send className="h-4 w-4" />
-                                        {isSubmitting ? 'Submitting...' : 'Submit'}
+                                        {isRunning ? 'Judging...' : 'Submit'}
                                     </Button>
                                 </div>
                             </CardContent>
@@ -317,7 +302,7 @@ const ProblemIdPage = ({ params }: ProblemIdPageProps) => {
                             <CardContent>
                                 <ScrollArea className="h-48">
                                     <div className="space-y-4">
-                                        {problem.testCases.map((testCase: any, index: number) => (
+                                        {problem.testCases.map((testCase, index) => (
                                             <div key={index} className="border rounded-lg p-3">
                                                 <div className="text-sm font-medium mb-2">Test Case {index + 1}</div>
                                                 <div className="space-y-1 text-sm">
@@ -342,7 +327,7 @@ const ProblemIdPage = ({ params }: ProblemIdPageProps) => {
                         </Card>
 
                         {/* Test Results and Submission Details */}
-                        {executionResponse && executionResponse.submission && (
+                        {executionResponse?.success && (
                             <div className="space-y-4 mt-4">
                                 <SubmissionDetails submission={executionResponse.submission} />
                                 <TestCaseTable testCases={executionResponse.submission.testCases} />

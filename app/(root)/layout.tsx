@@ -1,20 +1,20 @@
 import { currentUserRole } from "@/modules/auth/actions";
+import { GridBackground } from "@/modules/home/components/grid-background";
+import { Footer } from "@/modules/home/components/landing/footer";
 import Navbar from "@/modules/home/components/navbar";
 import React from "react";
 
-const RootLayout = async ({ children }: { children: React.ReactNode }) => {
-    const userRole = await currentUserRole();
-
+const AppLayout = async ({ children }: { children: React.ReactNode }) => {
+    const isAdmin = (await currentUserRole()) === "ADMIN";
 
     return (
-        <main className="flex flex-col min-h-screen max-h-screen">
-            <Navbar userRole={userRole} />
-            <div className="flex-1 flex flex-col px-4 pb-4">
-                <div className="absolute inset-0 -z-10 h-full w-full bg-background dark:bg-[radial-gradient(#393e4a_1px,transparent_1px)] dark:bg-[size:16px_16px] bg-[radial-gradient(#dadde2_1px,transparent_1px)] bg-[size:16px_16px]" />
-                {children}
-            </div>
+        <main className="relative flex min-h-screen flex-col overflow-x-hidden bg-background">
+            <Navbar isAdmin={isAdmin} />
+            <GridBackground />
+            <div className="mx-auto w-full max-w-7xl flex-1 px-4 pt-32 pb-20">{children}</div>
+            <Footer />
         </main>
     );
 };
 
-export default RootLayout;
+export default AppLayout;

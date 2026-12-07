@@ -13,7 +13,7 @@ interface Submission {
     createdAt: string | Date;
     time: string | null;
     memory: string | null;
-    sourceCode: any;
+    sourceCode: unknown;
 }
 
 interface SubmissionsHistoryProps {
@@ -52,9 +52,9 @@ const SubmissionsHistory = ({ submissions }: SubmissionsHistoryProps) => {
         });
     };
 
-    const parseMetrics = (metricString: any) => {
+    const parseMetrics = (metricString: string | null) => {
         try {
-            const parsed = JSON.parse(metricString);
+            const parsed = JSON.parse(metricString ?? "");
             return Array.isArray(parsed) ? parsed[0] : metricString;
         } catch {
             return metricString;
@@ -62,11 +62,11 @@ const SubmissionsHistory = ({ submissions }: SubmissionsHistoryProps) => {
     };
 
     return (
-        <Card className="mb-8">
+        <Card>
             <CardHeader>
                 <div className="flex items-center gap-3">
-                    <Code className="w-6 h-6 text-amber-500" />
-                    <CardTitle className="text-2xl">Submissions History</CardTitle>
+                    <Code className="w-5 h-5 text-amber-500" />
+                    <CardTitle className="text-xl">Submissions History</CardTitle>
                     <Badge variant="secondary">
                         {submissions.length}
                     </Badge>
@@ -107,8 +107,8 @@ const SubmissionsHistory = ({ submissions }: SubmissionsHistoryProps) => {
                                         </div>
 
                                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                                            <div className="bg-blue-50 dark:bg-blue-950/50 rounded-lg p-3">
-                                                <div className="flex items-center gap-2 text-blue-500 dark:text-blue-400 mb-1">
+                                            <div className="bg-muted rounded-lg p-3">
+                                                <div className="flex items-center gap-2 text-muted-foreground mb-1">
                                                     <Clock className="w-4 h-4" />
                                                     <span className="text-xs font-medium">Runtime</span>
                                                 </div>
@@ -116,8 +116,8 @@ const SubmissionsHistory = ({ submissions }: SubmissionsHistoryProps) => {
                                                     {parseMetrics(submission.time)}
                                                 </p>
                                             </div>
-                                            <div className="bg-purple-50 dark:bg-purple-950/50 rounded-lg p-3">
-                                                <div className="flex items-center gap-2 text-purple-500 dark:text-purple-400 mb-1">
+                                            <div className="bg-muted rounded-lg p-3">
+                                                <div className="flex items-center gap-2 text-muted-foreground mb-1">
                                                     <Memory className="w-4 h-4" />
                                                     <span className="text-xs font-medium">Memory</span>
                                                 </div>
@@ -135,7 +135,7 @@ const SubmissionsHistory = ({ submissions }: SubmissionsHistoryProps) => {
                                             <CollapsibleContent>
                                                 <div className="mt-3 bg-muted rounded-lg p-4 border">
                                                     <pre className="text-xs overflow-x-auto font-mono leading-relaxed">
-                                                        <code>{submission.sourceCode}</code>
+                                                        <code>{String(submission.sourceCode)}</code>
                                                     </pre>
                                                 </div>
                                             </CollapsibleContent>

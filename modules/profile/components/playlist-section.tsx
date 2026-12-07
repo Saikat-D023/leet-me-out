@@ -31,8 +31,8 @@ const PlaylistsSection = ({ playlists }: PlaylistsSectionProps) => {
         <Card>
             <CardHeader>
                 <div className="flex items-center gap-3">
-                    <List className="w-6 h-6 text-blue-500" />
-                    <CardTitle className="text-2xl">Playlists</CardTitle>
+                    <List className="w-5 h-5 text-amber-500" />
+                    <CardTitle className="text-xl">Playlists</CardTitle>
                     <Badge variant="secondary">
                         {playlists.length}
                     </Badge>
@@ -53,15 +53,15 @@ const PlaylistsSection = ({ playlists }: PlaylistsSectionProps) => {
                         {playlists.map((playlist) => (
                             <Card
                                 key={playlist.id}
-                                className="hover:shadow-md transition-all duration-200 bg-blue-50 dark:bg-blue-950/50 group"
+                                className="transition-colors hover:border-neutral-300 dark:hover:border-white/20 group"
                             >
                                 <CardContent className="p-6">
                                     <div className="flex items-start gap-3 mb-4">
-                                        <div className="bg-blue-100 dark:bg-blue-900 rounded-full p-3 group-hover:bg-blue-200 dark:group-hover:bg-blue-800 transition-colors">
-                                            <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                                        <div className="bg-amber-500/10 rounded-full p-3">
+                                            <FileText className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                                         </div>
                                         <div className="flex-1">
-                                            <h3 className="font-bold mb-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                            <h3 className="font-bold mb-2 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
                                                 {playlist.name}
                                             </h3>
                                             <p className="text-sm text-muted-foreground leading-relaxed">

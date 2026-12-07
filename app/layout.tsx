@@ -1,14 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import {
-  ClerkProvider,
-  SignInButton,
-  SignUpButton,
-  SignedIn,
-  SignedOut,
-  UserButton,
-} from '@clerk/nextjs'
+import { ClerkProvider } from '@clerk/nextjs'
 import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 
@@ -25,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "LeetMeOut",
-  description: "A LeetCode Clone",
+  description: "Practice coding problems in five languages and get every test case judged in seconds.",
 };
 
 export default function RootLayout({
@@ -34,8 +27,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider>
-      <html lang="en">
+    <ClerkProvider
+      appearance={{
+        variables: { colorPrimary: "#171717", borderRadius: "0.875rem" },
+        elements: { cardBox: "shadow-2xl shadow-neutral-900/10 border border-neutral-200" },
+      }}
+    >
+      <html lang="en" suppressHydrationWarning>
         <body
           className={`${geistSans.variable} ${geistMono.variable} antialiased`}
         >

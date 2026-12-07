@@ -2,26 +2,14 @@
 
 import { db } from "@/lib/db";
 import { UserRole } from "@prisma/client";
-import { currentUser } from "@clerk/nextjs/server";
+import { getDbUser, sessionUser } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
-import { getLanguageName, pollBatchResults, submitBatch } from "@/lib/judge0";
+import { isLanguage, LANGUAGES, runTests, type TestCase, type TestCaseOutcome } from "@/lib/compiler";
 
 // Get all problems with solved status
 export const getAllProblems = async () => {
     try {
-        const user = await currentUser();
-        if (!user) {
-            return { success: false, error: "Unauthorized" };
-        }
-
-        const data = await db.user.findUnique({
-            where: {
-                clerkId: user.id,
-            },
-            select: {
-                id: true,
-            },
-        });
+        const data = await getDbUser();
 
         if (!data) {
             return { success: false, error: "User not found in database" };
@@ -51,10 +39,27 @@ export const getAllProblems = async () => {
 export const getProblemById = async (id: string) => {
     try {
         const problem = await db.problem.findUnique({
-            where: {
-                id: id,
+            where: { id },
+            select: {
+                id: true,
+                title: true,
+                description: true,
+                difficulty: true,
+                tags: true,
+                userId: true,
+                examples: true,
+                constraints: true,
+                hints: true,
+                editorial: true,
+                testCases: true,
+                codeSnippets: true,
+                createdAt: true,
+                updatedAt: true,
             },
         });
+        if (!problem) {
+            return { success: false, error: "Problem not found" };
+        }
         return { success: true, data: problem };
     } catch (error) {
         console.error("❌ Error fetching problem:", error);
@@ -65,7 +70,7 @@ export const getProblemById = async (id: string) => {
 // Get all problems solved by the current user
 export const getAllProblemSolvedByUser = async () => {
     try {
-        const user = await currentUser();
+        const user = await sessionUser();
 
         if (!user) {
             return { success: false, error: "Unauthorized" };
@@ -103,7 +108,7 @@ export const getAllProblemSolvedByUser = async () => {
 // Delete a problem (admin only)
 export const deleteProblem = async (problemId: string) => {
     try {
-        const user = await currentUser();
+        const user = await sessionUser();
 
         if (!user) {
             throw new Error("Unauthorized");
@@ -125,16 +130,16 @@ export const deleteProblem = async (problemId: string) => {
 
         revalidatePath("/problems");
         return { success: true, message: "Problem deleted successfully" };
-    } catch (error: any) {
+    } catch (error) {
         console.error("Error deleting problem:", error);
-        return { success: false, error: error.message || "Failed to delete problem" };
+        return { success: false, error: error instanceof Error ? error.message : "Failed to delete problem" };
     }
 }
 
 // Create a new playlist
 export const createPlaylist = async (title: string, description: string) => {
     try {
-        const user = await currentUser();
+        const user = await sessionUser();
 
         if (!user) {
             throw new Error("Unauthorized");
@@ -158,16 +163,16 @@ export const createPlaylist = async (title: string, description: string) => {
 
         revalidatePath("/problems");
         return { success: true, data: playlist };
-    } catch (error: any) {
+    } catch (error) {
         console.error("Error creating playlist:", error);
-        return { success: false, error: error.message || "Failed to create playlist" };
+        return { success: false, error: error instanceof Error ? error.message : "Failed to create playlist" };
     }
 }
 
 // Add a problem to a playlist
 export const addProblemToPlaylist = async (problemId: string, playlistId: string) => {
     try {
-        const user = await currentUser();
+        const user = await sessionUser();
 
         if (!user) {
             throw new Error("Unauthorized");
@@ -193,7 +198,7 @@ export const addProblemToPlaylist = async (problemId: string, playlistId: string
             throw new Error("Playlist not found or unauthorized");
         }
 
-        await db.playlistProblem.create({
+        await db.problemInPlaylist.create({
             data: {
                 playlistId,
                 problemId
@@ -202,133 +207,82 @@ export const addProblemToPlaylist = async (problemId: string, playlistId: string
 
         revalidatePath("/problems");
         return { success: true, message: "Problem added to playlist" };
-    } catch (error: any) {
+    } catch (error) {
         console.error("Error adding problem to playlist:", error);
-        return { success: false, error: error.message || "Failed to add problem to playlist" };
+        return { success: false, error: error instanceof Error ? error.message : "Failed to add problem to playlist" };
     }
 }
 
 
-export const executeCode = async (source_code: string, language_id: number, stdin: string[], expected_outputs: string[], id: string) => {
-    const user = await currentUser();
-
+export const executeCode = async (sourceCode: string, language: string, problemId: string) => {
+    const user = await sessionUser();
     if (!user) {
-        return { success: false, error: "Unauthorized" };
+        return { success: false, error: "Unauthorized" } as const;
     }
 
-    const dbUser = await db.user.findUnique({
-        where: { clerkId: user.id }
-    });
-
+    const dbUser = await db.user.findUnique({ where: { clerkId: user.id } });
     if (!dbUser) {
-        return { success: false, error: "User not found in database" };
+        return { success: false, error: "User not found in database" } as const;
     }
 
-
-
-    if (
-        !Array.isArray(stdin) ||
-        stdin.length === 0 ||
-        !Array.isArray(expected_outputs) ||
-        expected_outputs.length !== stdin.length
-    ) {
-        return { success: false, error: "Invalid test cases" };
+    if (!isLanguage(language)) {
+        return { success: false, error: `Unsupported language: ${language}` } as const;
     }
 
-    const submissions = stdin.map((input) => ({
-        source_code,
-        language_id,
-        stdin: input,
-        base64_encoded: false,
-        wait: false,
-    }));
-
-    const submitResponse = await submitBatch(submissions);
-    const tokens = submitResponse.map((res: any) => res.token);
-
-    const results = await pollBatchResults(tokens);
-
-    let allPassed = true;
-    const detailedResults = results.map((result: any, i: number) => {
-        const stdout = result.stdout?.trim() || null;
-        const expected_output = expected_outputs[i]?.trim();
-        const passed = stdout === expected_output;
-
-        if (!passed) allPassed = false;
-
-        return {
-            testCase: i + 1,
-            passed,
-            stdout,
-            expected: expected_output,
-            stderr: result.stderr || null,
-            compile_output: result.compile_output || null,
-            status: result.status.description,
-            memory: result.memory ? `${result.memory} KB` : undefined,
-            time: result.time ? `${result.time} s` : undefined,
-        };
+    const problem = await db.problem.findUnique({
+        where: { id: problemId },
+        select: { testCases: true },
     });
+    if (!problem) {
+        return { success: false, error: "Problem not found" } as const;
+    }
+
+    const testCases = problem.testCases as TestCase[];
+
+    let result;
+    try {
+        result = await runTests(language, sourceCode, testCases);
+    } catch (error) {
+        console.error("Code execution failed:", error);
+        return { success: false, error: error instanceof Error ? error.message : "Code execution failed" } as const;
+    }
+
+    const column = (pick: (t: TestCaseOutcome) => string | null) =>
+        result.tests.some(pick) ? JSON.stringify(result.tests.map(pick)) : null;
 
     const submission = await db.submission.create({
         data: {
             userId: dbUser.id,
-            problemId: id,
-            sourceCode: source_code,
-            language: getLanguageName(language_id),
-            stdin: stdin.join('\n'),
-            stdout: JSON.stringify(detailedResults.map((r: any) => r.stdout)),
-            stderr: detailedResults.some((r: any) => r.stderr)
-                ? JSON.stringify(detailedResults.map((r: any) => r.stderr))
-                : null,
-            compileOutput: detailedResults.some((r: any) => r.compile_output)
-                ? JSON.stringify(detailedResults.map((r: any) => r.compile_output))
-                : null,
-            status: allPassed ? 'Accepted' : 'Wrong Answer',
-            memory: detailedResults.some((r: any) => r.memory)
-                ? JSON.stringify(detailedResults.map((r: any) => r.memory))
-                : null,
-            time: detailedResults.some((r: any) => r.time)
-                ? JSON.stringify(detailedResults.map((r: any) => r.time))
-                : null,
-        },
-    });
-
-    // 🏆 7. Mark problem as solved if all test cases passed
-    if (allPassed) {
-        await db.problemSolved.upsert({
-            where: {
-                userId_problemId: { userId: dbUser.id, problemId: id },
+            problemId,
+            sourceCode,
+            language: LANGUAGES[language].label,
+            stdin: testCases.map((t) => t.input).join("\n"),
+            stdout: JSON.stringify(result.tests.map((t) => t.stdout)),
+            stderr: column((t) => t.stderr),
+            compileOutput: column((t) => t.compileOutput),
+            status: result.status,
+            memory: column((t) => t.memory),
+            time: column((t) => t.time),
+            testCases: {
+                create: result.tests.map((t, i) => ({ testCase: i + 1, ...t })),
             },
-            update: {},
-            create: { userId: dbUser.id, problemId: id },
-        });
-    }
-
-    const testCaseResults = detailedResults.map((result: any) => ({
-        submissionId: submission.id,
-        testCase: result.testCase,
-        passed: result.passed,
-        stdout: result.stdout,
-        expected: result.expected,
-        stderr: result.stderr,
-        compileOutput: result.compile_output,
-        status: result.status,
-        memory: result.memory,
-        time: result.time,
-    }));
-
-    await db.testCaseResult.createMany({ data: testCaseResults });
-
-    const submissionWithTestCases = await db.submission.findUnique({
-        where: { id: submission.id },
+        },
         include: { testCases: true },
     });
 
-    return { success: true, submission: submissionWithTestCases };
+    if (result.accepted) {
+        await db.problemSolved.upsert({
+            where: { userId_problemId: { userId: dbUser.id, problemId } },
+            update: {},
+            create: { userId: dbUser.id, problemId },
+        });
+    }
+
+    return { success: true, submission } as const;
 }
 
 export const getAllSubmissionByCurrentUserForProblem = async (problemId: string) => {
-    const user = await currentUser();
+    const user = await sessionUser();
 
     if (!user) {
         return { success: false, error: "Unauthorized" };

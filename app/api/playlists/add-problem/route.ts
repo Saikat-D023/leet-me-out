@@ -1,10 +1,10 @@
 import { db } from "@/lib/db";
-import { currentUser } from "@clerk/nextjs/server";
+import { sessionUser } from "@/lib/auth";
 import { NextResponse, NextRequest } from "next/server";
 
 export async function POST(request: NextRequest) {
     try {
-        const user = await currentUser();
+        const user = await sessionUser();
 
         if (!user) {
             return NextResponse.json(

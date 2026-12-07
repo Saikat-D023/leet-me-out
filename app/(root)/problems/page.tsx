@@ -1,34 +1,22 @@
 import { getAllProblems } from '@/modules/problems/actions';
 import ProblemsTable from '@/modules/problems/components/problem-table';
-import { currentUser } from "@clerk/nextjs/server";
-import { db } from "@/lib/db";
+import { getDbUser } from "@/lib/auth";
 
 const ProblemsPage = async () => {
-    const user = await currentUser();
-    let dbUser = null;
-
-    if (user) {
-        dbUser = await db.user.findUnique({
-            where: { clerkId: user.id },
-            select: { id: true, role: true }
-        });
-    }
+    const dbUser = await getDbUser();
 
     const { data: problems, error } = await getAllProblems();
 
-    console.log(problems);
     if (error) {
         return (
-            <div className="flex items-center justify-center min-h-screen">
+            <div className="flex items-center justify-center py-24">
                 <p className="text-destructive">Error loading problems: {error}</p>
             </div>
         );
     }
 
     return (
-        <div className="container mx-auto py-32">
-            <ProblemsTable problems={problems} user={dbUser} />
-        </div>
+        <ProblemsTable problems={problems ?? []} user={dbUser && { id: dbUser.id, role: dbUser.role }} />
     );
 }
 

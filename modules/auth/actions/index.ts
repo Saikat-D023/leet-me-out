@@ -1,11 +1,17 @@
 "use server";
 import { db } from "@/lib/db";
 import { currentUser } from "@clerk/nextjs/server";
+import { getDbUser, sessionUser } from "@/lib/auth";
 
 
 
 export const onBoardUser = async () => {
     try {
+        const existing = await getDbUser();
+        if (existing) {
+            return { success: true, user: existing, message: "User already onboarded" };
+        }
+
         const user = await currentUser();
 
         if (!user) {
@@ -56,39 +62,20 @@ export const onBoardUser = async () => {
 
 export const currentUserRole = async () => {
     try {
-        const user = await currentUser();
-
-        if (!user) {
-            return { success: false, error: "No authenticated user found" };
-        }
-
-        const { id } = user;
-
-        const userRole = await db.user.findUnique({
-            where: {
-                clerkId: id
-            },
-            select: {
-                role: true
-            }
-        });
-
-        if (!userRole) {
+        const dbUser = await getDbUser();
+        if (!dbUser) {
             return { success: false, error: "User role not found" };
         }
-
-        return userRole.role;
+        return dbUser.role;
     } catch (error) {
         console.error("❌ Error fetching user role:", error);
         return { success: false, error: "Failed to fetch user role" };
     }
 };
 
-
-
 export const getCurrentUserData = async () => {
     try {
-        const user = await currentUser();
+        const user = await sessionUser();
 
         if (!user) {
             return { success: false, error: "No authenticated user found" };
