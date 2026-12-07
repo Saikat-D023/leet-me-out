@@ -7,6 +7,8 @@
 A full-stack coding practice platform: write a solution in the browser, and have it compiled, run and judged against every test case on a real remote judge.
 Built with **Next.js 16**, **Clerk**, **Prisma** on **Neon Postgres**, and the **onlinecompiler.io** execution API. No Docker or local database is needed.
 
+**[🚀 Live demo: leet-me-out-nu.vercel.app](https://leet-me-out-nu.vercel.app/)**
+
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -215,11 +217,14 @@ The admin **Create Problem** flow runs the same judge on each reference solution
 
 ## 🚢 Deploying
 
-All three backing services are hosted, so the app deploys anywhere that runs Next.js, such as Vercel:
+The live demo runs on **Vercel** at [leet-me-out-nu.vercel.app](https://leet-me-out-nu.vercel.app/). All three backing services are hosted, so the app deploys anywhere that runs Next.js.
 
-1. Add the environment variables above to your host.
-2. Run `npx prisma migrate deploy` against the production database.
-3. In Clerk, create a production instance and add your own Google and GitHub OAuth credentials.
+To deploy your own copy on Vercel:
+
+1. Import the repo with the **Next.js** preset. `postinstall` runs `prisma generate`, so the build always uses a fresh Prisma client even when Vercel restores `node_modules` from its cache.
+2. Add the environment variables above. You can paste your whole `.env` into the first key field. Skip Vercel's optional Prisma Postgres and Clerk integrations: they create a new database and a new Clerk app instead of using yours.
+3. Run `npx prisma migrate deploy` against the production database.
+4. Clerk test keys work on a `*.vercel.app` domain but show a development banner. To use live keys, create a production instance in Clerk, connect a custom domain, and add your own Google and GitHub OAuth credentials.
 
 ---
 
